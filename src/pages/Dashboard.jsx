@@ -68,7 +68,7 @@ export default function Dashboard() {
           </div>
           {alerts.map((msg, i) => (
             <p key={i} className="text-xs text-amber-900 font-medium">
-              • {msg}
+              - {msg}
             </p>
           ))}
         </div>
@@ -251,7 +251,11 @@ export default function Dashboard() {
               <div>
                 <h4 className="font-bold text-gray-900 text-sm">{t.name}</h4>
                 <p className="text-[11px] text-gray-500">
-                  {t.number} • काम: {t.hours} तास
+                  {t.number} • काम:{" "}
+                  {t.totalHoursWork > 0 && `${t.totalHoursWork} तास`}
+                  {t.totalHoursWork > 0 && t.totalAcresWork > 0 && " + "}
+                  {t.totalAcresWork > 0 && `${t.totalAcresWork} एकर`}
+                  {t.hours === 0 && "0 तास"}
                 </p>
               </div>
               <div className="text-right">
@@ -287,18 +291,25 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="flex justify-between items-center text-[11px] text-gray-600 pt-1">
-              <span>
-                डिझेल सरासरी:{" "}
-                <strong className="text-gray-900">
-                  {t.avgDieselPerUnit} लिटर / तास
-                </strong>
-              </span>
-              {t.avgDieselPerUnit > 6 && (
-                <span className="flex items-center gap-1 text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-md">
-                  <AlertTriangle className="w-3.5 h-3.5" /> जास्त डिझेल!
+            <div className="pt-1 border-t border-gray-100 space-y-1">
+              <div className="flex justify-between items-center text-[11px] text-gray-600">
+                <span>
+                  डिझेल सरासरी:{" "}
+                  <strong className="text-gray-900">
+                    {t.avgDieselPerUnit} लिटर / युनिट
+                  </strong>
                 </span>
-              )}
+                {t.isHighDiesel && (
+                  <span className="flex items-center gap-1 text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-md">
+                    <AlertTriangle className="w-3.5 h-3.5" /> जास्त डिझेल!
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] text-gray-400">
+                सेट मर्यादा: 1 तास = {t.dieselPerHour} L | 1 एकर ={" "}
+                {t.dieselPerAcre} L
+                {t.hours > 0 && ` (कमाल मर्यादा: ${t.expectedMaxDiesel} L)`}
+              </p>
             </div>
           </div>
         ))}

@@ -7,12 +7,14 @@ import {
   Tag,
   Trash2,
   CalendarPlus,
+  Fuel,
+  Save,
 } from "lucide-react";
 
 const formatINR = (num) => Number(num || 0).toLocaleString("en-IN");
 
 export default function Setup() {
-  const [tab, setTab] = useState("workers"); // 'tractors' | 'workers' | 'rates'
+  const [tab, setTab] = useState("tractors"); // 'tractors' | 'workers' | 'rates'
   const [tractors, setTractors] = useState([]);
   const [workers, setWorkers] = useState([]);
   const [rates, setRates] = useState([]);
@@ -22,7 +24,13 @@ export default function Setup() {
     number: "",
     nextServiceHour: 250,
     insuranceExpiry: "",
+    dieselPerHour: 6,
+    dieselPerAcre: 5,
   });
+
+  // State to edit diesel limits of already added tractors
+  const [editLimits, setEditLimits] = useState({});
+
   const [wForm, setWForm] = useState({
     name: "",
     phone: "",
@@ -30,10 +38,13 @@ export default function Setup() {
     commissionPerHour: "",
     monthlySalary: "",
   });
+
   const [rForm, setRForm] = useState({
     serviceName: "नांगरणी",
     defaultRate: "",
+    unitLabel: "तास",
   });
+
   const [payWorkerAmt, setPayWorkerAmt] = useState({});
 
   const services = [
@@ -55,6 +66,16 @@ export default function Setup() {
       setTractors(tRes.data);
       setWorkers(wRes.data);
       setRates(rRes.data);
+
+      // Initialize editable diesel limit inputs for each tractor
+      const limitsMap = {};
+      tRes.data.forEach((t) => {
+        limitsMap[t._id] = {
+          dieselPerHour: t.dieselPerHour ?? 6,
+          dieselPerAcre: t.dieselPerAcre ?? 5,
+        };
+      });
+      setEditLimits(limitsMap);
     } catch (err) {
       console.error(err);
     }
@@ -69,13 +90,28 @@ export default function Setup() {
     await API.post("/tractors", {
       ...tForm,
       nextServiceHour: Number(tForm.nextServiceHour) || 250,
+      dieselPerHour: Number(tForm.dieselPerHour) || 6,
+      dieselPerAcre: Number(tForm.dieselPerAcre) || 5,
     });
     setTForm({
       name: "",
       number: "",
       nextServiceHour: 250,
       insuranceExpiry: "",
+      dieselPerHour: 6,
+      dieselPerAcre: 5,
     });
+    loadAll();
+  };
+
+  const updateTractorDieselLimits = async (tractorId) => {
+    const limits = editLimits[tractorId];
+    if (!limits) return;
+    await API.put(`/tractors/${tractorId}/diesel-limits`, {
+      dieselPerHour: Number(limits.dieselPerHour) || 0,
+      dieselPerAcre: Number(limits.dieselPerAcre) || 0,
+    });
+    alert("डिझेल मर्यादा अपडेट झाली!");
     loadAll();
   };
 
@@ -154,7 +190,7 @@ export default function Setup() {
       {/* 3 Setup Tabs */}
       <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-gray-200 shadow-2xs">
         {[
-          { id: "tractors", label: "ट्रॅक्टर (4)" },
+          { id: "tractors", label: `ट्रॅक्टर (${tractors.length})` },
           { id: "workers", label: "ड्रायव्हर पगार" },
           { id: "rates", label: "कामाचे दर" },
         ].map((t) => (
@@ -210,6 +246,45 @@ export default function Setup() {
                 className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs"
               />
             </div>
+
+            {/* 1 Taas & 1 Acre Diesel Limit Inputs */}
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  1 तास डिझेल मर्यादा (लिटर)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="उदा. 6"
+                  value={tForm.dieselPerHour}
+                  onChange={(e) =>
+                    setTForm({ ...tForm, dieselPerHour: e.target.value })
+                  }
+                  className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2 text-xs font-bold text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  1 एकर डिझेल मर्यादा (लिटर)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="उदा. 5"
+                  value={tForm.dieselPerAcre}
+                  onChange={(e) =>
+                    setTForm({ ...tForm, dieselPerAcre: e.target.value })
+                  }
+                  className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2 text-xs font-bold text-gray-900"
+                />
+              </div>
+            </div>
+
             <button
               type="submit"
               className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs"
@@ -222,7 +297,7 @@ export default function Setup() {
             {tractors.map((t) => (
               <div
                 key={t._id}
-                className="bg-white border border-gray-200 p-4 rounded-2xl space-y-2 shadow-2xs"
+                className="bg-white border border-gray-200 p-4 rounded-2xl space-y-2.5 shadow-2xs"
               >
                 <div className="flex justify-between items-center">
                   <div>
@@ -247,6 +322,64 @@ export default function Setup() {
                     </button>
                   </div>
                 </div>
+
+                {/* Editable Diesel Limit Section for Existing Tractor */}
+                <div className="bg-gray-50 border border-gray-200 p-2.5 rounded-xl space-y-2">
+                  <p className="text-[11px] font-bold text-gray-700 flex items-center gap-1">
+                    <Fuel className="w-3.5 h-3.5 text-emerald-700" /> सरासरी
+                    डिझेल मर्यादा सेट करा (जास्त डिझेल अलर्टसाठी)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block text-[10px] text-gray-500 mb-0.5">
+                        1 तास (लिटर)
+                      </span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={editLimits[t._id]?.dieselPerHour ?? 6}
+                        onChange={(e) =>
+                          setEditLimits({
+                            ...editLimits,
+                            [t._id]: {
+                              ...editLimits[t._id],
+                              dieselPerHour: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-gray-500 mb-0.5">
+                        1 एकर (लिटर)
+                      </span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={editLimits[t._id]?.dieselPerAcre ?? 5}
+                        onChange={(e) =>
+                          setEditLimits({
+                            ...editLimits,
+                            [t._id]: {
+                              ...editLimits[t._id],
+                              dieselPerAcre: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateTractorDieselLimits(t._id)}
+                    className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-1.5 rounded-lg text-[11px] flex items-center justify-center gap-1"
+                  >
+                    <Save className="w-3.5 h-3.5" /> मर्यादा अपडेट करा
+                  </button>
+                </div>
+
                 <div className="flex justify-between text-[11px] text-gray-600 pt-2 border-t border-gray-100">
                   <span>
                     चाललेले तास: <strong>{t.totalHoursRun || 0}</strong> /{" "}
@@ -281,7 +414,6 @@ export default function Setup() {
               जोडा
             </h2>
 
-            {/* Salary Type Toggle */}
             <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl">
               <button
                 type="button"
@@ -397,7 +529,11 @@ export default function Setup() {
                       <div className="text-right">
                         <p className="text-[10px] text-gray-500">देणे बाकी</p>
                         <p
-                          className={`text-base font-bold ${pendingSalary > 0 ? "text-red-600" : "text-emerald-700"}`}
+                          className={`text-base font-bold ${
+                            pendingSalary > 0
+                              ? "text-red-600"
+                              : "text-emerald-700"
+                          }`}
                         >
                           ₹ {formatINR(pendingSalary)}
                         </p>
@@ -412,7 +548,6 @@ export default function Setup() {
                     </div>
                   </div>
 
-                  {/* Monthly Salary Credit Button (Only for Monthly Drivers) */}
                   {isMonthly && (
                     <button
                       onClick={() => handleCreditMonthlySalary(w)}
@@ -481,15 +616,16 @@ export default function Setup() {
               (Rate Card) सेट करा
             </h2>
             <p className="text-[11px] text-gray-500">
-              येथे दर सेट केल्यास काम नोंद करताना दर आपोआप भरला जाईल.
+              येथे दर आणि युनिट (तास / एकर) सेट केल्यास डिझेल मर्यादा बरोबर
+              मोजली जाईल.
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <select
                 value={rForm.serviceName}
                 onChange={(e) =>
                   setRForm({ ...rForm, serviceName: e.target.value })
                 }
-                className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs"
+                className="bg-gray-50 border border-gray-300 rounded-xl px-2.5 py-2.5 text-xs"
               >
                 {services.map((s) => (
                   <option key={s} value={s}>
@@ -497,15 +633,25 @@ export default function Setup() {
                   </option>
                 ))}
               </select>
+              <select
+                value={rForm.unitLabel}
+                onChange={(e) =>
+                  setRForm({ ...rForm, unitLabel: e.target.value })
+                }
+                className="bg-gray-50 border border-gray-300 rounded-xl px-2.5 py-2.5 text-xs font-bold"
+              >
+                <option value="तास">तास (Hour)</option>
+                <option value="एकर">एकर (Acre)</option>
+              </select>
               <input
                 type="number"
                 required
-                placeholder="दर ₹ (उदा. 1200)"
+                placeholder="दर ₹ (1200)"
                 value={rForm.defaultRate}
                 onChange={(e) =>
                   setRForm({ ...rForm, defaultRate: e.target.value })
                 }
-                className="bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs"
+                className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs"
               />
             </div>
             <button
@@ -524,7 +670,7 @@ export default function Setup() {
               >
                 <span className="font-bold text-gray-900">{r.serviceName}</span>
                 <span className="font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
-                  ₹ {formatINR(r.defaultRate)} / तास-एकर
+                  ₹ {formatINR(r.defaultRate)} / {r.unitLabel || "तास"}
                 </span>
               </div>
             ))}
