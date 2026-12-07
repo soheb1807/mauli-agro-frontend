@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+body {
+  font-family: 'Noto Sans Devanagari', 'Poppins', sans-serif;
+  background-color: #f4f7f4;
+  color: #111827;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
