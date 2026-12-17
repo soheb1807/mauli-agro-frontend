@@ -39,8 +39,17 @@ export default function AddWork() {
     "पेरणी",
     "ट्रॉली वाहतूक",
     "मळणी",
+    "सरी",
+    "खुरूट",
+    "रोटरेझर",
     "इतर काम",
   ];
+
+  // Get dynamic unit label ("तास" or "एकर") for currently selected service
+  const selectedServiceRate = rates.find(
+    (r) => r.serviceName === form.serviceType,
+  );
+  const currentUnitLabel = selectedServiceRate?.unitLabel || "तास / एकर";
 
   const loadAll = async () => {
     try {
@@ -237,7 +246,7 @@ export default function AddWork() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              तास / एकर *
+              {currentUnitLabel} *
             </label>
             <input
               type="number"
@@ -254,7 +263,7 @@ export default function AddWork() {
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              दर (प्रति तास/एकर ₹) *
+              दर (प्रति {currentUnitLabel} ₹) *
             </label>
             <input
               type="number"
