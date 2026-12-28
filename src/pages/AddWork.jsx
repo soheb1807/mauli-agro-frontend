@@ -16,7 +16,7 @@ export default function AddWork() {
     clientId: "",
     tractorId: "",
     workerId: "",
-    serviceType: "नांगरणी",
+    serviceType: "",
     hoursOrUnits: "",
     rate: "",
     paidNow: "",
@@ -33,17 +33,8 @@ export default function AddWork() {
   const [smsModal, setSmsModal] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const services = [
-    "नांगरणी",
-    "रोटावेटर",
-    "पेरणी",
-    "ट्रॉली वाहतूक",
-    "मळणी",
-    "सरी",
-    "खुरूट",
-    "रोटरेझर",
-    "इतर काम",
-  ];
+  // Dynamic services list directly from database (Setup -> कामाचे दर)
+  const services = rates.map((r) => r.serviceName);
 
   // Get dynamic unit label ("तास" or "एकर") for currently selected service
   const selectedServiceRate = rates.find(
@@ -64,10 +55,13 @@ export default function AddWork() {
       setWorkers(wRes.data);
       setRates(rRes.data);
 
-      // Default rate for first service if set
-      const initialRate = rRes.data.find((r) => r.serviceName === "नांगरणी");
-      if (initialRate && !form.rate) {
-        setForm((prev) => ({ ...prev, rate: initialRate.defaultRate }));
+      // Default to first service from database
+      if (rRes.data.length > 0) {
+        setForm((prev) => ({
+          ...prev,
+          serviceType: prev.serviceType || rRes.data[0].serviceName,
+          rate: prev.rate || rRes.data[0].defaultRate,
+        }));
       }
     } catch (err) {
       console.error(err);
@@ -83,7 +77,7 @@ export default function AddWork() {
     setForm({
       ...form,
       serviceType: serviceName,
-      rate: matchedRate ? matchedRate.defaultRate : form.rate,
+      rate: matchedRate ? matchedRate.defaultRate : "",
     });
   };
 
@@ -118,6 +112,10 @@ export default function AddWork() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!form.serviceType) {
+      alert("कृपया कामाचा प्रकार निवडा");
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await API.post("/works", {
@@ -231,15 +229,20 @@ export default function AddWork() {
             कामाचा प्रकार *
           </label>
           <select
+            required
             value={form.serviceType}
             onChange={(e) => handleServiceChange(e.target.value)}
             className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-3 text-sm text-gray-900"
           >
-            {services.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
+            {services.length === 0 ? (
+              <option value="">-- आधी सेटअप मध्ये जाऊन काम जोडा --</option>
+            ) : (
+              services.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))
+            )}
           </select>
         </div>
 

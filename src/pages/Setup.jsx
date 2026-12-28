@@ -40,24 +40,13 @@ export default function Setup() {
   });
 
   const [rForm, setRForm] = useState({
-    serviceName: "नांगरणी",
+    serviceName: "",
     defaultRate: "",
     unitLabel: "तास",
   });
+  const [editRateId, setEditRateId] = useState(null);
 
   const [payWorkerAmt, setPayWorkerAmt] = useState({});
-
-  const services = [
-    "नांगरणी",
-    "रोटावेटर",
-    "पेरणी",
-    "ट्रॉली वाहतूक",
-    "मळणी",
-    "सरी",
-    "खुरूट",
-    "रोटरेझर",
-    "इतर काम",
-  ];
 
   const loadAll = async () => {
     try {
@@ -183,8 +172,37 @@ export default function Setup() {
 
   const saveRate = async (e) => {
     e.preventDefault();
-    await API.post("/rates", rForm);
-    setRForm({ ...rForm, defaultRate: "" });
+    const cleanName = rForm.serviceName.trim();
+    if (!cleanName) return;
+
+    const payload = {
+      ...rForm,
+      serviceName: cleanName,
+      defaultRate: Number(rForm.defaultRate) || 0,
+    };
+
+    if (editRateId) {
+      await API.put(`/rates/${editRateId}`, payload);
+      setEditRateId(null);
+    } else {
+      await API.post("/rates", payload);
+    }
+    setRForm({ serviceName: "", defaultRate: "", unitLabel: "तास" });
+    loadAll();
+  };
+
+  const handleEditRate = (r) => {
+    setEditRateId(r._id);
+    setRForm({
+      serviceName: r.serviceName,
+      defaultRate: r.defaultRate,
+      unitLabel: r.unitLabel || "तास",
+    });
+  };
+
+  const handleDeleteRate = async (id, name) => {
+    if (!window.confirm(`"${name}" हे काम डिलीट करायचे आहे का?`)) return;
+    await API.delete(`/rates/${id}`);
     loadAll();
   };
 
@@ -607,7 +625,7 @@ export default function Setup() {
         </div>
       )}
 
-      {/* TAB 3: FIXED SERVICE RATE CARD */}
+      {/* TAB 3: DYNAMIC SERVICE RATE CARD (ADD / EDIT / DELETE) */}
       {tab === "rates" && (
         <div className="space-y-4">
           <form
@@ -615,27 +633,26 @@ export default function Setup() {
             className="bg-white border border-gray-200 p-4 rounded-3xl space-y-3 shadow-2xs"
           >
             <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Tag className="w-4 h-4 text-emerald-700" /> कामाचे ठराविक दर
-              (Rate Card) सेट करा
+              <Tag className="w-4 h-4 text-emerald-700" />
+              {editRateId ? "कामाची माहिती अपडेट करा" : "नवीन काम व दर जोडा"}
             </h2>
             <p className="text-[11px] text-gray-500">
-              येथे दर आणि युनिट (तास / एकर) सेट केल्यास डिझेल मर्यादा बरोबर
-              मोजली जाईल.
+              तुम्ही येथे कोणतेही नवीन काम (उदा. नांगरणी, सरी, खुरूट, रोटरेझर)
+              जोडू, बदलू किंवा डिलीट करू शकता.
             </p>
-            <div className="grid grid-cols-3 gap-2">
-              <select
-                value={rForm.serviceName}
-                onChange={(e) =>
-                  setRForm({ ...rForm, serviceName: e.target.value })
-                }
-                className="bg-gray-50 border border-gray-300 rounded-xl px-2.5 py-2.5 text-xs"
-              >
-                {services.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+
+            <input
+              type="text"
+              required
+              placeholder="कामाचे नाव टाका (उदा. सरी, नांगरणी)"
+              value={rForm.serviceName}
+              onChange={(e) =>
+                setRForm({ ...rForm, serviceName: e.target.value })
+              }
+              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
               <select
                 value={rForm.unitLabel}
                 onChange={(e) =>
@@ -649,20 +666,39 @@ export default function Setup() {
               <input
                 type="number"
                 required
-                placeholder="दर ₹ (1200)"
+                placeholder="दर ₹ (उदा. 1200)"
                 value={rForm.defaultRate}
                 onChange={(e) =>
                   setRForm({ ...rForm, defaultRate: e.target.value })
                 }
-                className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs"
+                className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs font-bold"
               />
             </div>
-            <button
-              type="submit"
-              className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs"
-            >
-              दर जतन करा
-            </button>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs"
+              >
+                {editRateId ? "अपडेट करा" : "+ काम व दर जतन करा"}
+              </button>
+              {editRateId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditRateId(null);
+                    setRForm({
+                      serviceName: "",
+                      defaultRate: "",
+                      unitLabel: "तास",
+                    });
+                  }}
+                  className="bg-gray-200 text-gray-700 font-bold px-4 rounded-xl text-xs"
+                >
+                  रद्द
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="space-y-2">
@@ -671,10 +707,29 @@ export default function Setup() {
                 key={r._id}
                 className="bg-white border border-gray-200 px-4 py-3 rounded-2xl flex justify-between items-center text-xs shadow-2xs"
               >
-                <span className="font-bold text-gray-900">{r.serviceName}</span>
-                <span className="font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
-                  ₹ {formatINR(r.defaultRate)} / {r.unitLabel || "तास"}
-                </span>
+                <div>
+                  <p className="font-bold text-gray-900">{r.serviceName}</p>
+                  <span className="inline-block mt-0.5 font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md text-[11px]">
+                    ₹ {formatINR(r.defaultRate)} / {r.unitLabel || "तास"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleEditRate(r)}
+                    className="bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl text-[11px] font-bold"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRate(r._id, r.serviceName)}
+                    className="p-2 text-red-500 hover:bg-red-50 rounded-xl"
+                    title="डिलीट करा"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
